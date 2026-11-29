@@ -37,6 +37,7 @@ jobs:
           security import $CERTIFICATE_PATH -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k $KEYCHAIN_PATH -T /usr/bin/codesign -T /usr/bin/security
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" $KEYCHAIN_PATH
           security list-keychain -d user -s $KEYCHAIN_PATH
+          echo "=== Keychain identities ==="
           security find-identity -v -p codesigning $KEYCHAIN_PATH
 
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
@@ -50,7 +51,7 @@ jobs:
           flutter config --no-enable-swift-package-manager
           flutter pub get
           python3 -c "
-          import glob, os, re
+          import glob, re
 
           profile_name = 'MENAFN AppStore Profile 2026'
           team_id = '7PC22Q438S'
@@ -65,11 +66,8 @@ jobs:
               content = re.sub(r'DEVELOPMENT_TEAM = [^;]*;', f'DEVELOPMENT_TEAM = {team_id};', content)
               content = re.sub(r'\"CODE_SIGN_IDENTITY\[sdk=iphoneos\*\]\" = \"[^\"]*\";', '\"CODE_SIGN_IDENTITY[sdk=iphoneos*]\" = \"Apple Distribution\";', content)
               content = re.sub(r'CODE_SIGN_IDENTITY = \"[^\"]*\";', 'CODE_SIGN_IDENTITY = \"Apple Distribution\";', content)
-              if 'PROVISIONING_PROFILE_SPECIFIER' in content:
-                  content = re.sub(r'\"?PROVISIONING_PROFILE_SPECIFIER\"?\s*=\s*\"[^\"]*\";', f'\"PROVISIONING_PROFILE_SPECIFIER\" = \"{profile_name}\";', content)
-                  content = re.sub(r'\"?PROVISIONING_PROFILE_SPECIFIER\"?\s*=\s*[^;\"]*;', f'\"PROVISIONING_PROFILE_SPECIFIER\" = \"{profile_name}\";', content)
-              else:
-                  content = content.replace('CODE_SIGN_STYLE = Manual;', f'CODE_SIGN_STYLE = Manual;\n\t\t\t\t\"PROVISIONING_PROFILE_SPECIFIER\" = \"{profile_name}\";')
+              content = re.sub(r'\"?PROVISIONING_PROFILE_SPECIFIER\"?\s*=\s*\"[^\"]*\";', f'\"PROVISIONING_PROFILE_SPECIFIER\" = \"{profile_name}\";', content)
+              content = re.sub(r'\"?PROVISIONING_PROFILE_SPECIFIER\"?\s*=\s*[^;\"]*;', f'\"PROVISIONING_PROFILE_SPECIFIER\" = \"{profile_name}\";', content)
               with open(path, 'w', encoding='utf-8') as f:
                   f.write(content)
           "
