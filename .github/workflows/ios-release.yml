@@ -95,6 +95,18 @@ jobs:
           security list-keychain -d user -s "$KEYCHAIN_PATH" login.keychain-db
           security default-keychain -d user -s "$KEYCHAIN_PATH"
 
+          # إزالة أي Provisioning Profile محدد يدوياً من مكتبات Pods لتجنب خطأ exit code 65
+          python3 -c "
+          import glob, re
+          for path in glob.glob('ios/Pods/Pods.xcodeproj/project.pbxproj'):
+              with open(path, 'r', encoding='utf-8') as f:
+                  content = f.read()
+              content = re.sub(r'\"?PROVISIONING_PROFILE_SPECIFIER\"?\s*=\s*\"?[^\";]*\"?;', 'PROVISIONING_PROFILE_SPECIFIER = \"\";', content)
+              content = re.sub(r'\n\s*\"?PROVISIONING_PROFILE\"?\s*=\s*\"?[^\";]*\"?;', '', content)
+              with open(path, 'w', encoding='utf-8') as f:
+                  f.write(content)
+          "
+
           flutter build ios --release --no-codesign --no-pub
 
           cat << EOF > $RUNNER_TEMP/ExportOptions.plist
@@ -127,7 +139,6 @@ jobs:
             CODE_SIGN_STYLE=Manual \
             DEVELOPMENT_TEAM=7PC22Q438S \
             CODE_SIGN_IDENTITY="Apple Distribution" \
-            PROVISIONING_PROFILE_SPECIFIER="${PROFILE_NAME}" \
             OTHER_CODE_SIGN_FLAGS="--keychain=$KEYCHAIN_PATH"
 
           mkdir -p "$IPA_DIR"
