@@ -101,32 +101,43 @@ jobs:
           import os, re
 
           profile_name = os.environ.get('PROFILE_NAME', 'MENAFN AppStore Profile 2026')
+          profile_uuid = os.environ.get('PROFILE_UUID', '')
           team_id = '7PC22Q438S'
+          bundle_id = 'com.menafn.menafn-newsfeed-ios-app'
 
           runner_pbx = 'ios/Runner.xcodeproj/project.pbxproj'
           with open(runner_pbx, 'r', encoding='utf-8') as f:
               content = f.read()
 
+          content = content.replace('com.menafn.menafn', bundle_id)
           content = re.sub(r'CODE_SIGN_STYLE\s*=\s*[^;]+;', 'CODE_SIGN_STYLE = Manual;', content)
           content = re.sub(r'DEVELOPMENT_TEAM\s*=\s*[^;]*;', f'DEVELOPMENT_TEAM = {team_id};', content)
           content = re.sub(r'\"?CODE_SIGN_IDENTITY(\[sdk=iphoneos\*\])?\"?\s*=\s*\"?[^\";]*\"?;', lambda m: '\"CODE_SIGN_IDENTITY[sdk=iphoneos*]\" = \"Apple Distribution\";' if 'sdk=iphoneos' in m.group(0) else 'CODE_SIGN_IDENTITY = \"Apple Distribution\";', content)
-          content = re.sub(r'\"?PROVISIONING_PROFILE_SPECIFIER\"?\s*=\s*\"?[^\";]*\"?;', f'\"PROVISIONING_PROFILE_SPECIFIER\" = \"{profile_name}\";', content)
 
-          # إضافة PROVISIONING_PROFILE_SPECIFIER لأي بلوك إعدادات Release يفتقده
-          def add_specifier(match):
+          # تحديث أو إضافة PROVISIONING_PROFILE_SPECIFIER و PROVISIONING_PROFILE داخل كل بلوك buildSettings
+          def configure_block(match):
               block = match.group(0)
-              if 'PROVISIONING_PROFILE_SPECIFIER' not in block:
+              if 'CODE_SIGN_STYLE = Manual;' not in block:
+                  return block
+              if 'PROVISIONING_PROFILE_SPECIFIER' in block:
+                  block = re.sub(r'\"?PROVISIONING_PROFILE_SPECIFIER\"?\s*=\s*\"?[^\";]*\"?;', f'\"PROVISIONING_PROFILE_SPECIFIER\" = \"{profile_name}\";', block)
+              else:
                   block = block.replace('CODE_SIGN_STYLE = Manual;', f'CODE_SIGN_STYLE = Manual;\n\t\t\t\t\"PROVISIONING_PROFILE_SPECIFIER\" = \"{profile_name}\";')
+              if profile_uuid:
+                  if 'PROVISIONING_PROFILE =' in block or '\"PROVISIONING_PROFILE\" =' in block:
+                      block = re.sub(r'\"?PROVISIONING_PROFILE\"?\s*=\s*\"?[^\";]*\"?;', f'PROVISIONING_PROFILE = \"{profile_uuid}\";', block)
+                  else:
+                      block = block.replace('CODE_SIGN_STYLE = Manual;', f'CODE_SIGN_STYLE = Manual;\n\t\t\t\tPROVISIONING_PROFILE = \"{profile_uuid}\";')
               return block
 
-          content = re.sub(r'buildSettings\s*=\s*\{[^}]*CODE_SIGN_STYLE = Manual;[^}]*\}', add_specifier, content, flags=re.DOTALL)
+          content = re.sub(r'buildSettings\s*=\s*\{.*?\};', configure_block, content, flags=re.DOTALL)
 
           with open(runner_pbx, 'w', encoding='utf-8') as f:
               f.write(content)
 
-          print('=== Runner PROVISIONING_PROFILE_SPECIFIER lines ===')
+          print('=== Runner signing settings ===')
           for line in content.splitlines():
-              if 'PROVISIONING_PROFILE_SPECIFIER' in line or 'CODE_SIGN_STYLE' in line:
+              if any(k in line for k in ('PROVISIONING_PROFILE_SPECIFIER', 'PROVISIONING_PROFILE =', 'CODE_SIGN_STYLE', 'PRODUCT_BUNDLE_IDENTIFIER')):
                   print(line)
 
           pods_pbx = 'ios/Pods/Pods.xcodeproj/project.pbxproj'
