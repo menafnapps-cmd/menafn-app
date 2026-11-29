@@ -41,6 +41,7 @@ jobs:
 
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
           UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' /dev/stdin <<< $(security cms -D -i "$PP_PATH"))
+          echo "PROFILE_UUID=$UUID" >> $GITHUB_ENV
           cp "$PP_PATH" ~/Library/MobileDevice/Provisioning\ Profiles/"$UUID".mobileprovision
           echo "Installed Provisioning Profile UUID: $UUID"
 
@@ -49,22 +50,33 @@ jobs:
           flutter config --no-enable-swift-package-manager
           flutter pub get
           python3 -c "
-          import glob, re
+          import glob, os, re
+
+          profile_name = 'MENAFN AppStore Profile 2026'
+          team_id = '7PC22Q438S'
+          bundle_id = 'com.menafn.menafn-newsfeed-ios-app'
+
           for path in glob.glob('ios/Runner.xcodeproj/project.pbxproj'):
               with open(path, 'r', encoding='utf-8') as f:
                   content = f.read()
-              content = content.replace('com.menafn.menafn', 'com.menafn.menafn-newsfeed-ios-app')
+              content = content.replace('com.menafn.menafn', bundle_id)
               content = re.sub(r'IPHONEOS_DEPLOYMENT_TARGET = \d+\.\d+;', 'IPHONEOS_DEPLOYMENT_TARGET = 15.0;', content)
               content = re.sub(r'CODE_SIGN_STYLE = Automatic;', 'CODE_SIGN_STYLE = Manual;', content)
+              content = re.sub(r'DEVELOPMENT_TEAM = [^;]*;', f'DEVELOPMENT_TEAM = {team_id};', content)
               content = re.sub(r'\"CODE_SIGN_IDENTITY\[sdk=iphoneos\*\]\" = \"[^\"]*\";', '\"CODE_SIGN_IDENTITY[sdk=iphoneos*]\" = \"Apple Distribution\";', content)
               content = re.sub(r'CODE_SIGN_IDENTITY = \"[^\"]*\";', 'CODE_SIGN_IDENTITY = \"Apple Distribution\";', content)
+              if 'PROVISIONING_PROFILE_SPECIFIER' in content:
+                  content = re.sub(r'\"?PROVISIONING_PROFILE_SPECIFIER\"?\s*=\s*\"[^\"]*\";', f'\"PROVISIONING_PROFILE_SPECIFIER\" = \"{profile_name}\";', content)
+                  content = re.sub(r'\"?PROVISIONING_PROFILE_SPECIFIER\"?\s*=\s*[^;\"]*;', f'\"PROVISIONING_PROFILE_SPECIFIER\" = \"{profile_name}\";', content)
+              else:
+                  content = content.replace('CODE_SIGN_STYLE = Manual;', f'CODE_SIGN_STYLE = Manual;\n\t\t\t\t\"PROVISIONING_PROFILE_SPECIFIER\" = \"{profile_name}\";')
               with open(path, 'w', encoding='utf-8') as f:
                   f.write(content)
           "
 
       - name: Create ExportOptions.plist and Build IPA
         run: |
-          cat << 'EOF' > $RUNNER_TEMP/ExportOptions.plist
+          cat << EOF > $RUNNER_TEMP/ExportOptions.plist
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
@@ -98,5 +110,3 @@ jobs:
             -f build/ios/ipa/*.ipa \
             --apiKey "$APP_STORE_CONNECT_KEY_ID" \
             --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
-            --test
-            --test
