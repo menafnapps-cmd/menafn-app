@@ -114,31 +114,41 @@ jobs:
           content = re.sub(r'DEVELOPMENT_TEAM\s*=\s*[^;]*;', f'DEVELOPMENT_TEAM = {team_id};', content)
           content = re.sub(r'\"?CODE_SIGN_IDENTITY(\[sdk=iphoneos\*\])?\"?\s*=\s*\"?[^\";]*\"?;', lambda m: '\"CODE_SIGN_IDENTITY[sdk=iphoneos*]\" = \"Apple Distribution\";' if 'sdk=iphoneos' in m.group(0) else 'CODE_SIGN_IDENTITY = \"Apple Distribution\";', content)
 
-          # تحديث أو إضافة PROVISIONING_PROFILE_SPECIFIER و PROVISIONING_PROFILE داخل كل بلوك buildSettings
-          def configure_block(match):
-              block = match.group(0)
-              if 'CODE_SIGN_STYLE = Manual;' not in block:
-                  return block
-              if 'PROVISIONING_PROFILE_SPECIFIER' in block:
-                  block = re.sub(r'\"?PROVISIONING_PROFILE_SPECIFIER\"?\s*=\s*\"?[^\";]*\"?;', f'\"PROVISIONING_PROFILE_SPECIFIER\" = \"{profile_name}\";', block)
-              else:
-                  block = block.replace('CODE_SIGN_STYLE = Manual;', f'CODE_SIGN_STYLE = Manual;\n\t\t\t\t\"PROVISIONING_PROFILE_SPECIFIER\" = \"{profile_name}\";')
-              if profile_uuid:
-                  if 'PROVISIONING_PROFILE =' in block or '\"PROVISIONING_PROFILE\" =' in block:
-                      block = re.sub(r'\"?PROVISIONING_PROFILE\"?\s*=\s*\"?[^\";]*\"?;', f'PROVISIONING_PROFILE = \"{profile_uuid}\";', block)
-                  else:
-                      block = block.replace('CODE_SIGN_STYLE = Manual;', f'CODE_SIGN_STYLE = Manual;\n\t\t\t\tPROVISIONING_PROFILE = \"{profile_uuid}\";')
-              return block
+          lines = content.splitlines()
+          new_lines = []
+          in_release_block = False
+          has_specifier = False
+          has_uuid = False
 
-          content = re.sub(r'buildSettings\s*=\s*\{.*?\};', configure_block, content, flags=re.DOTALL)
+          for line in lines:
+              if '/* Release */ = {' in line:
+                  in_release_block = True
+                  has_specifier = False
+                  has_uuid = False
+              if in_release_block:
+                  if 'PROVISIONING_PROFILE_SPECIFIER' in line:
+                      has_specifier = True
+                      line = f'\t\t\t\t\"PROVISIONING_PROFILE_SPECIFIER\" = \"{profile_name}\";'
+                  if re.search(r'\bPROVISIONING_PROFILE\s*=', line):
+                      has_uuid = True
+                      if profile_uuid:
+                          line = f'\t\t\t\tPROVISIONING_PROFILE = \"{profile_uuid}\";'
+                  if '};' in line:
+                      if not has_specifier:
+                          new_lines.append(f'\t\t\t\t\"PROVISIONING_PROFILE_SPECIFIER\" = \"{profile_name}\";')
+                      if profile_uuid and not has_uuid:
+                          new_lines.append(f'\t\t\t\tPROVISIONING_PROFILE = \"{profile_uuid}\";')
+                      in_release_block = False
+              new_lines.append(line)
 
+          updated = '\n'.join(new_lines) + '\n'
           with open(runner_pbx, 'w', encoding='utf-8') as f:
-              f.write(content)
+              f.write(updated)
 
-          print('=== Runner signing settings ===')
-          for line in content.splitlines():
-              if any(k in line for k in ('PROVISIONING_PROFILE_SPECIFIER', 'PROVISIONING_PROFILE =', 'CODE_SIGN_STYLE', 'PRODUCT_BUNDLE_IDENTIFIER')):
-                  print(line)
+          print('=== Applied Runner Release signing lines ===')
+          for l in new_lines:
+              if 'PROVISIONING_PROFILE_SPECIFIER' in l or re.search(r'\bPROVISIONING_PROFILE\s*=', l):
+                  print(l)
 
           pods_pbx = 'ios/Pods/Pods.xcodeproj/project.pbxproj'
           if os.path.exists(pods_pbx):
