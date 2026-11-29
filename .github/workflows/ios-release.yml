@@ -27,8 +27,8 @@ jobs:
           PP_PATH=$RUNNER_TEMP/build_pp.mobileprovision
           KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
 
-          echo -n "$BUILD_CERTIFICATE_BASE64" | tr -d '\r\n ' | base64 --decode -o $CERTIFICATE_PATH
-          echo -n "$BUILD_PROVISION_PROFILE_BASE64" | tr -d '\r\n ' | base64 --decode -o $PP_PATH
+          echo -n "$BUILD_CERTIFICATE_BASE64" | tr -d '\r\n ' | base64 --decode -o "$CERTIFICATE_PATH"
+          echo -n "$BUILD_PROVISION_PROFILE_BASE64" | tr -d '\r\n ' | base64 --decode -o "$PP_PATH"
 
           security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
           security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
@@ -39,8 +39,9 @@ jobs:
           security list-keychain -d user -s "$KEYCHAIN_PATH" login.keychain-db
           security default-keychain -d user -s "$KEYCHAIN_PATH"
 
-          echo "=== Keychain identities ==="
+          echo "=== Identities in signing keychain ==="
           security find-identity -v -p codesigning "$KEYCHAIN_PATH"
+          echo "=== All user identities ==="
           security find-identity -v -p codesigning
 
           PLIST_XML=$(security cms -D -i "$PP_PATH")
@@ -49,7 +50,7 @@ jobs:
 
           echo "PROFILE_UUID=$UUID" >> $GITHUB_ENV
           echo "PROFILE_NAME=$PROFILE_NAME" >> $GITHUB_ENV
-          echo "Installed Provisioning Profile Name: $PROFILE_NAME | UUID: $UUID"
+          echo "Installed Profile Name: $PROFILE_NAME | UUID: $UUID"
 
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
           cp "$PP_PATH" ~/Library/MobileDevice/Provisioning\ Profiles/"$UUID".mobileprovision
@@ -62,6 +63,7 @@ jobs:
           import glob, os, re
 
           profile_name = os.environ.get('PROFILE_NAME', 'MENAFN AppStore Profile 2026')
+          profile_uuid = os.environ.get('PROFILE_UUID', '')
           team_id = '7PC22Q438S'
           bundle_id = 'com.menafn.menafn-newsfeed-ios-app'
 
@@ -74,8 +76,16 @@ jobs:
               content = re.sub(r'DEVELOPMENT_TEAM = [^;]*;', f'DEVELOPMENT_TEAM = {team_id};', content)
               content = re.sub(r'\"CODE_SIGN_IDENTITY\[sdk=iphoneos\*\]\" = \"[^\"]*\";', '\"CODE_SIGN_IDENTITY[sdk=iphoneos*]\" = \"Apple Distribution\";', content)
               content = re.sub(r'CODE_SIGN_IDENTITY = \"[^\"]*\";', 'CODE_SIGN_IDENTITY = \"Apple Distribution\";', content)
-              content = re.sub(r'\"?PROVISIONING_PROFILE_SPECIFIER\"?\s*=\s*\"[^\"]*\";', f'\"PROVISIONING_PROFILE_SPECIFIER\" = \"{profile_name}\";', content)
-              content = re.sub(r'\"?PROVISIONING_PROFILE_SPECIFIER\"?\s*=\s*[^;\"]*;', f'\"PROVISIONING_PROFILE_SPECIFIER\" = \"{profile_name}\";', content)
+              if 'PROVISIONING_PROFILE_SPECIFIER' in content:
+                  content = re.sub(r'\"?PROVISIONING_PROFILE_SPECIFIER\"?\s*=\s*\"[^\"]*\";', f'\"PROVISIONING_PROFILE_SPECIFIER\" = \"{profile_name}\";', content)
+                  content = re.sub(r'\"?PROVISIONING_PROFILE_SPECIFIER\"?\s*=\s*[^;\"]*;', f'\"PROVISIONING_PROFILE_SPECIFIER\" = \"{profile_name}\";', content)
+              else:
+                  content = content.replace('CODE_SIGN_STYLE = Manual;', f'CODE_SIGN_STYLE = Manual;\n\t\t\t\t\"PROVISIONING_PROFILE_SPECIFIER\" = \"{profile_name}\";')
+              if profile_uuid:
+                  if 'PROVISIONING_PROFILE =' in content or '\"PROVISIONING_PROFILE\" =' in content:
+                      content = re.sub(r'\"?PROVISIONING_PROFILE\"?\s*=\s*\"?[^\";]*\"?;', f'\"PROVISIONING_PROFILE\" = \"{profile_uuid}\";', content)
+                  else:
+                      content = content.replace('CODE_SIGN_STYLE = Manual;', f'CODE_SIGN_STYLE = Manual;\n\t\t\t\t\"PROVISIONING_PROFILE\" = \"{profile_uuid}\";')
               with open(path, 'w', encoding='utf-8') as f:
                   f.write(content)
           "
