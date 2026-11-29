@@ -57,6 +57,7 @@ jobs:
         run: |
           flutter config --no-enable-swift-package-manager
           flutter pub get
+          (cd ios && pod install --repo-update)
           python3 -c "
           import glob, os, re
 
@@ -107,7 +108,7 @@ jobs:
 
           flutter build ipa --release \
             --export-options-plist=$RUNNER_TEMP/ExportOptions.plist \
-            --dart-define=FLUTTER_WEB_USE_SKIA=false
+            --no-pub
 
       - name: Upload to App Store Connect
         env:
