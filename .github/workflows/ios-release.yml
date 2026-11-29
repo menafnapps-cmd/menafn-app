@@ -1,124 +1,52 @@
-name: Build and Upload iOS to App Store
+- name: Create ExportOptions.plist and Build IPA
+    env:
+      KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
+    run: |
+      KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
+      ARCHIVE_PATH=$RUNNER_TEMP/Runner.xcarchive
+      IPA_DIR=build/ios/ipa
 
-on:
-  workflow_dispatch:
+      security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+      security list-keychain -d user -s "$KEYCHAIN_PATH" login.keychain-db
+      security default-keychain -d user -s "$KEYCHAIN_PATH"
 
-jobs:
-  build-and-deploy:
-    runs-on: macos-latest
+      flutter build ios --release --no-codesign --no-pub
 
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
+      cat << EOF > $RUNNER_TEMP/ExportOptions.plist
+      <?xml version="1.0" encoding="UTF-8"?>
+      <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+      <plist version="1.0">
+      <dict>
+        <key>method</key>
+        <string>app-store-connect</string>
+        <key>signingStyle</key>
+        <string>manual</string>
+        <key>signingCertificate</key>
+        <string>Apple Distribution</string>
+        <key>teamID</key>
+        <string>7PC22Q438S</string>
+        <key>provisioningProfiles</key>
+        <dict>
+          <key>com.menafn.menafn-newsfeed-ios-app</key>
+          <string>${PROFILE_NAME}</string>
+        </dict>
+      </dict>
+      </plist>
+      EOF
 
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
-        with:
-          channel: 'stable'
+      xcodebuild -workspace ios/Runner.xcworkspace \
+        -scheme Runner \
+        -configuration Release \
+        -archivePath "$ARCHIVE_PATH" \
+        archive \
+        CODE_SIGN_STYLE=Manual \
+        DEVELOPMENT_TEAM=7PC22Q438S \
+        CODE_SIGN_IDENTITY="Apple Distribution" \
+        PROVISIONING_PROFILE_SPECIFIER="${PROFILE_NAME}" \
+        OTHER_CODE_SIGN_FLAGS="--keychain=$KEYCHAIN_PATH"
 
-      - name: Install Apple Certificate and Provisioning Profile
-        env:
-          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
-          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
-          BUILD_PROVISION_PROFILE_BASE64: ${{ secrets.BUILD_PROVISION_PROFILE_BASE64 }}
-          KEYCHAIN_PASSWORD: ${{ secrets.KEYCHAIN_PASSWORD }}
-        run: |
-          CERTIFICATE_PATH=$RUNNER_TEMP/build_certificate.p12
-          PP_PATH=$RUNNER_TEMP/build_pp.mobileprovision
-          KEYCHAIN_PATH=$RUNNER_TEMP/app-signing.keychain-db
-
-          echo -n "$BUILD_CERTIFICATE_BASE64" | tr -d '\r\n ' | base64 --decode -o "$CERTIFICATE_PATH"
-          echo -n "$BUILD_PROVISION_PROFILE_BASE64" | tr -d '\r\n ' | base64 --decode -o "$PP_PATH"
-
-          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
-          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-
-          security import "$CERTIFICATE_PATH" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH" -T /usr/bin/codesign -T /usr/bin/security -T /usr/bin/xcodebuild
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
-          security list-keychain -d user -s "$KEYCHAIN_PATH" login.keychain-db
-          security default-keychain -d user -s "$KEYCHAIN_PATH"
-
-          echo "=== Identities in signing keychain ==="
-          security find-identity -v -p codesigning "$KEYCHAIN_PATH"
-
-          PLIST_XML=$(security cms -D -i "$PP_PATH")
-          UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' /dev/stdin <<< "$PLIST_XML")
-          PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' /dev/stdin <<< "$PLIST_XML")
-
-          echo "PROFILE_UUID=$UUID" >> $GITHUB_ENV
-          echo "PROFILE_NAME=$PROFILE_NAME" >> $GITHUB_ENV
-          echo "Installed Profile Name: $PROFILE_NAME | UUID: $UUID"
-
-          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
-          cp "$PP_PATH" ~/Library/MobileDevice/Provisioning\ Profiles/"$UUID".mobileprovision
-
-      - name: Configure iOS project and dependencies
-        run: |
-          flutter config --no-enable-swift-package-manager
-          flutter pub get
-          (cd ios && pod install --repo-update)
-          python3 -c "
-          import glob, os, re
-
-          profile_name = os.environ.get('PROFILE_NAME', 'MENAFN AppStore Profile 2026')
-          team_id = '7PC22Q438S'
-          bundle_id = 'com.menafn.menafn-newsfeed-ios-app'
-
-          for path in glob.glob('ios/Runner.xcodeproj/project.pbxproj'):
-              with open(path, 'r', encoding='utf-8') as f:
-                  content = f.read()
-              content = content.replace('com.menafn.menafn', bundle_id)
-              content = re.sub(r'IPHONEOS_DEPLOYMENT_TARGET = \d+\.\d+;', 'IPHONEOS_DEPLOYMENT_TARGET = 15.0;', content)
-              content = re.sub(r'CODE_SIGN_STYLE = Automatic;', 'CODE_SIGN_STYLE = Manual;', content)
-              content = re.sub(r'DEVELOPMENT_TEAM = [^;]*;', f'DEVELOPMENT_TEAM = {team_id};', content)
-              content = re.sub(r'\"?CODE_SIGN_IDENTITY(\[sdk=iphoneos\*\])?\"?\s*=\s*\"?[^\";]*\"?;', lambda m: f'\"CODE_SIGN_IDENTITY[sdk=iphoneos*]\" = \"Apple Distribution\";' if 'sdk=iphoneos' in m.group(0) else 'CODE_SIGN_IDENTITY = \"Apple Distribution\";', content)
-              content = re.sub(r'\n\s*\"?PROVISIONING_PROFILE\"?\s*=\s*\"?[^\";]*\"?;', '', content)
-              if 'PROVISIONING_PROFILE_SPECIFIER' in content:
-                  content = re.sub(r'\"?PROVISIONING_PROFILE_SPECIFIER\"?\s*=\s*\"?[^\";]*\"?;', f'\"PROVISIONING_PROFILE_SPECIFIER\" = \"{profile_name}\";', content)
-              else:
-                  content = content.replace('CODE_SIGN_STYLE = Manual;', f'CODE_SIGN_STYLE = Manual;\n\t\t\t\t\"PROVISIONING_PROFILE_SPECIFIER\" = \"{profile_name}\";')
-              with open(path, 'w', encoding='utf-8') as f:
-                  f.write(content)
-          "
-
-      - name: Create ExportOptions.plist and Build IPA
-        run: |
-          cat << EOF > $RUNNER_TEMP/ExportOptions.plist
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>method</key>
-            <string>app-store-connect</string>
-            <key>signingStyle</key>
-            <string>manual</string>
-            <key>signingCertificate</key>
-            <string>Apple Distribution</string>
-            <key>teamID</key>
-            <string>7PC22Q438S</string>
-            <key>provisioningProfiles</key>
-            <dict>
-              <key>com.menafn.menafn-newsfeed-ios-app</key>
-              <string>${PROFILE_NAME}</string>
-            </dict>
-          </dict>
-          </plist>
-          EOF
-
-          flutter build ipa --release \
-            --export-options-plist=$RUNNER_TEMP/ExportOptions.plist \
-            --no-pub
-
-      - name: Upload to App Store Connect
-        env:
-          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
-          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
-          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
-        run: |
-          mkdir -p ~/.appstoreconnect/private_keys
-          echo "$APP_STORE_CONNECT_PRIVATE_KEY" > ~/.appstoreconnect/private_keys/AuthKey_${APP_STORE_CONNECT_KEY_ID}.p8
-          xcrun altool --upload-app --type ios \
-            -f build/ios/ipa/*.ipa \
-            --apiKey "$APP_STORE_CONNECT_KEY_ID" \
-            --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
+      mkdir -p "$IPA_DIR"
+      xcodebuild -exportArchive \
+        -archivePath "$ARCHIVE_PATH" \
+        -exportPath "$IPA_DIR" \
+        -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
