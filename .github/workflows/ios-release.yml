@@ -1,4 +1,4 @@
-$yaml = @'
+
 name: Build and Upload iOS to App Store
 
 on:
@@ -148,6 +148,3 @@ jobs:
             -f build/ios/ipa/*.ipa \
             --apiKey "$APP_STORE_CONNECT_KEY_ID" \
             --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
-'@
-$yaml.TrimStart() | Set-Content -Path ".github\workflows\ios-release.yml" -Encoding UTF8
-Get-Content ".github\workflows\ios-release.yml" -Head 3
