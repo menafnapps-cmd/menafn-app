@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:animated_splash_screen/animated_splash_screen.dart';
 import 'package:bloc/bloc.dart';
 import 'package:flutter/material.dart';
@@ -7,13 +9,30 @@ import 'package:google_mobile_ads/google_mobile_ads.dart';
 import 'package:menafn/shared/DioHelper.dart';
 import 'package:menafn/shared/bloc_observer.dart';
 import 'modules/checkupdate/check_update_forandroid.dart';
+
 void main() {
-  WidgetsFlutterBinding.ensureInitialized();
-  DioHelper.init();
-  Bloc.observer = MyBlocObserver();
-  MobileAds.instance.initialize();
-  runApp(MyApp());
+  runZonedGuarded(() async {
+    WidgetsFlutterBinding.ensureInitialized();
+    Bloc.observer = MyBlocObserver();
+
+    try {
+      DioHelper.init();
+    } catch (e, stack) {
+      debugPrint('DioHelper init error: $e\n$stack');
+    }
+
+    try {
+      await MobileAds.instance.initialize();
+    } catch (e, stack) {
+      debugPrint('MobileAds init error: $e\n$stack');
+    }
+
+    runApp(MyApp());
+  }, (error, stack) {
+    debugPrint('Uncaught startup error: $error\n$stack');
+  });
 }
+
 class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
