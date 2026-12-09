@@ -9,28 +9,44 @@ class bottomNav extends StatelessWidget {
     return BlocProvider(
       create: (BuildContext context) => NewsCubit()..initDb(),
       child: BlocConsumer<NewsCubit, NewsStates>(
-          listener: (context, state) {},
-          builder: (context, state) {
-            var cubit = NewsCubit.get(context);
-            return Scaffold(
-              bottomNavigationBar: SafeArea(
-                top: false,
-                bottom: true,
-                child: BottomNavigationBar(
-                  onTap: (index) {
-                    cubit.changeBottomNavBar(index);
-                  },
-                  currentIndex: cubit.currentIndex,
-                  items: cubit.bottomItems,
-                ),
+        listener: (context, state) {},
+        builder: (context, state) {
+          var cubit = NewsCubit.get(context);
+          return Scaffold(
+            bottomNavigationBar: SafeArea(
+              top: false,
+              bottom: true,
+              child: BottomNavigationBar(
+                onTap: (index) {
+                  cubit.changeBottomNavBar(index);
+                },
+                currentIndex: cubit.currentIndex,
+                items: cubit.bottomItems,
               ),
-              body: SafeArea(
-                top: true,
-                bottom: false,
-                child: cubit.screen[cubit.currentIndex],
+            ),
+            body: SafeArea(
+              top: true,
+              bottom: false,
+              child: Column(
+                children: [
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    alignment: Alignment.center,
+                    child: Image.asset(
+                      'images/menafn_logo.png',
+                      height: 31,
+                    ),
+                  ),
+                  Expanded(
+                    child: cubit.screen[cubit.currentIndex],
+                  ),
+                ],
               ),
-            );
-          }),
+            ),
+          );
+        },
+      ),
     );
   }
 }
