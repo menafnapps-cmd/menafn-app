@@ -10,7 +10,6 @@ import 'package:menafn/modules/Home/Home.dart';
 import 'package:menafn/modules/Politics/Politics.dart';
 import 'package:menafn/modules/Sports/Sports.dart';
 import 'package:menafn/modules/Telecom/Telecom.dart';
-import 'package:menafn/shared/adsManager.dart';
 
 class NewsLayout extends StatelessWidget {
   @override
@@ -21,76 +20,66 @@ class NewsLayout extends StatelessWidget {
           listener: (context, state) {},
           builder: (context, state) {
             return Scaffold(
-              body: SafeArea(
-                top: true,
-                bottom: true,
-                child: DefaultTabController(
-                  initialIndex: 0,
-                  length: 8,
-                  child: Column(
-                    children: <Widget>[
-                      Container(
-                        constraints: const BoxConstraints.expand(height: 50),
-                        child: TabBar(
-                          indicatorColor: const Color(0xff88db52),
-                          isScrollable: true,
-                          labelColor: Colors.black,
-                          unselectedLabelColor: Colors.black,
-                          tabs: [
-                            const Tab(
-                              text: 'Home',
-                            ),
-                            const Tab(
-                              text: 'Politics',
-                            ),
-                            const Tab(
-                              text: 'Crypto',
-                            ),
-                            const Tab(
-                              text: 'Entertainment',
-                            ),
-                            const Tab(
-                              text: 'Energy',
-                            ),
-                            const Tab(
-                              text: 'Health',
-                            ),
-                            const Tab(
-                              text: 'Sports',
-                            ),
-                            const Tab(
-                              text: 'Telecom',
-                            ),
-                          ],
-                          labelStyle: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 17),
-                          indicatorWeight: 5,
-                          indicatorSize: TabBarIndicatorSize.tab,
-                        ),
+              body: DefaultTabController(
+                initialIndex: 0,
+                length: 8,
+                child: Column(
+                  children: <Widget>[
+                    Container(
+                      constraints: const BoxConstraints.expand(height: 50),
+                      child: TabBar(
+                        indicatorColor: const Color(0xff88db52),
+                        isScrollable: true,
+                        labelColor: Colors.black,
+                        unselectedLabelColor: Colors.black,
+                        tabs: [
+                          const Tab(
+                            text: 'Home',
+                          ),
+                          const Tab(
+                            text: 'Politics',
+                          ),
+                          const Tab(
+                            text: 'Crypto',
+                          ),
+                          const Tab(
+                            text: 'Entertainment',
+                          ),
+                          const Tab(
+                            text: 'Energy',
+                          ),
+                          const Tab(
+                            text: 'Health',
+                          ),
+                          const Tab(
+                            text: 'Sports',
+                          ),
+                          const Tab(
+                            text: 'Telecom',
+                          ),
+                        ],
+                        labelStyle: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 17),
+                        indicatorWeight: 5,
+                        indicatorSize: TabBarIndicatorSize.tab,
                       ),
-                      Expanded(
-                        child: Container(
-                          child: TabBarView(children: [
-                            HomeScreen(),
-                            PoliticsScreen(),
-                            CryptoScreen(),
-                            EntertainmentScreen(),
-                            EnergyScreen(),
-                            HealthScreen(),
-                            SportsScreen(),
-                            TelecomScreen(),
-                          ]),
-                        ),
+                    ),
+                    Expanded(
+                      child: Container(
+                        child: TabBarView(children: [
+                          HomeScreen(),
+                          PoliticsScreen(),
+                          CryptoScreen(),
+                          EntertainmentScreen(),
+                          EnergyScreen(),
+                          HealthScreen(),
+                          SportsScreen(),
+                          TelecomScreen(),
+                        ]),
                       ),
-                      Container(
-                        height: 55,
-                        padding:
-                            EdgeInsets.symmetric(horizontal: 5, vertical: 5),
-                        child: google_ads(),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             );

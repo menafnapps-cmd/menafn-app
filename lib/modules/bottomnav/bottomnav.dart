@@ -13,27 +13,20 @@ class bottomNav extends StatelessWidget {
           builder: (context, state) {
             var cubit = NewsCubit.get(context);
             return Scaffold(
-              appBar: AppBar(
-                title: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: <Widget>[
-                    Image.asset(
-                      'images/menafn_logo.png',
-                      height: 31,
-                    )
-                  ],
-                ),
-              ),
-              bottomNavigationBar: BottomNavigationBar(
+              bottomNavigationBar: SafeArea(
+                top: false,
+                bottom: true,
+                child: BottomNavigationBar(
                   onTap: (index) {
                     cubit.changeBottomNavBar(index);
                   },
                   currentIndex: cubit.currentIndex,
-                  items: cubit.bottomItems),
+                  items: cubit.bottomItems,
+                ),
+              ),
               body: SafeArea(
                 top: true,
-                bottom: true,
+                bottom: false,
                 child: cubit.screen[cubit.currentIndex],
               ),
             );
