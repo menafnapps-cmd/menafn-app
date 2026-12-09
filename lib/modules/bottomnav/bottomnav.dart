@@ -24,25 +24,29 @@ class bottomNav extends StatelessWidget {
                 items: cubit.bottomItems,
               ),
             ),
-            body: SafeArea(
-              top: true,
-              bottom: false,
-              child: Column(
-                children: [
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    alignment: Alignment.center,
-                    child: Image.asset(
-                      'images/menafn_logo.png',
-                      height: 31,
+            body: Column(
+              children: [
+                Container(
+                  width: double.infinity,
+                  color: const Color(0xff88db52),
+                  child: SafeArea(
+                    top: true,
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: Center(
+                        child: Image.asset(
+                          'images/menafn_logo.png',
+                          height: 31,
+                        ),
+                      ),
                     ),
                   ),
-                  Expanded(
-                    child: cubit.screen[cubit.currentIndex],
-                  ),
-                ],
-              ),
+                ),
+                Expanded(
+                  child: cubit.screen[cubit.currentIndex],
+                ),
+              ],
             ),
           );
         },
