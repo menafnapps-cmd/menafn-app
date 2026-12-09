@@ -9,6 +9,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:menafn/shared/DioHelper.dart';
 import 'package:menafn/shared/bloc_observer.dart';
 import 'modules/checkupdate/check_update_forandroid.dart';
+import 'package:menafn/layout/news_app/news_layout.dart';
+import 'package:menafn/modules/bottomnav/bottomnav.dart';
 
 void main() {
   runZonedGuarded(() async {
@@ -63,7 +65,7 @@ class MyApp extends StatelessWidget {
         ),
         duration: 3000,
         // nextScreen: update(),
-        nextScreen: bottomNav(),
+        nextScreen: NewsLayout(),
         splashTransition: SplashTransition.fadeTransition,
         backgroundColor: const Color(0xff88db52),
       ),
