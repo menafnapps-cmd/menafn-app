@@ -94,7 +94,6 @@ jobs:
           security list-keychain -d user -s "$KEYCHAIN_PATH" login.keychain-db
           security default-keychain -d user -s "$KEYCHAIN_PATH"
 
-          flutter build ios --release --no-codesign --no-pub
 
           python3 -c "
           import os, re
